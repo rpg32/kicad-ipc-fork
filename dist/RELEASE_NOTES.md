@@ -3,6 +3,22 @@
 Prebuilt KiCad 10 binaries with extended IPC API handlers for the
 [live-view](https://github.com/rpg32/live-view) agent tooling.
 
+**v10.0.6-ipc.13** — a save that fails says so, and a footprint's field can be hidden.
+
+- **Fix: `SaveDocument` answered OK for a save that failed.** The handlers ignored the
+  result of the save, and KiCad reported the failure in a message box: the client was told
+  the document was saved while the editor sat at a box nobody may ever answer (an
+  unattended editor then answers no further request). A failed save now returns an error
+  with KiCad's own reason (for example "Insufficient permissions to write file ...") and
+  shows nothing; a board with no file name is refused instead of opening a Save As dialog.
+  `MESSAGE_CAPTURE` (new, `include/message_capture.h`) is what collects the text: while
+  one is alive, `DisplayError`, `DisplayErrorMessage` and `DisplayInfoMessage` hand their
+  message to it instead of opening a box. The schematic save's two own boxes ("Locked File
+  Warning", "Save Warning") go through it as well.
+- **Fix: `UpdateItems` on a footprint could move a field but not hide or show it.** A
+  field's visibility is kept beside its text attributes, and only the attributes were
+  copied from the request.
+
 **v10.0.6-ipc.12** — two fixes for footprints placed over the API.
 
 - **Fix: a paste left its commit open.** `ParseAndCreateItemsFromString` on a board took

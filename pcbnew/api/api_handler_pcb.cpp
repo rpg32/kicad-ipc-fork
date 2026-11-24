@@ -25,6 +25,7 @@
 
 #include <common.h>
 #include <api/api_handler_pcb.h>
+#include <message_capture.h>
 #include <api/api_pcb_utils.h>
 #include <api/api_enums.h>
 #include <api/api_utils.h>
@@ -255,7 +256,30 @@ HANDLER_RESULT<Empty> API_HANDLER_PCB::handleSaveDocument(
     if( !documentValidation )
         return tl::unexpected( documentValidation.error() );
 
-    frame()->SaveBoard();
+    // SaveBoard() asks for a file name when the board has none, and reports a failure in a
+    // message box.  Either would stop the editor until a person answers, while this client
+    // was told the board is saved.
+    if( frame()->GetBoard()->GetFileName().IsEmpty() )
+    {
+        ApiResponseStatus e;
+        e.set_status( ApiStatusCode::AS_BAD_REQUEST );
+        e.set_error_message( "the board has no file name yet; save it under a name first" );
+        return tl::unexpected( e );
+    }
+
+    MESSAGE_CAPTURE messages;
+
+    if( !frame()->SaveBoard() )
+    {
+        std::string why( messages.Text().ToUTF8() );
+
+        ApiResponseStatus e;
+        e.set_status( ApiStatusCode::AS_BAD_REQUEST );
+        e.set_error_message( "the board was not saved: "
+                             + ( why.empty() ? std::string( "KiCad gave no reason" ) : why ) );
+        return tl::unexpected( e );
+    }
+
     return Empty();
 }
 
@@ -627,7 +651,13 @@ HANDLER_RESULT<ItemRequestStatus> API_HANDLER_PCB::handleCreateUpdateItemsIntern
                 for( PCB_FIELD* newField : newFp->GetFields() )
                 {
                     if( PCB_FIELD* dstField = existingFp->GetField( newField->GetId() ) )
+                    {
                         dstField->SetAttributes( *newField, /* aSetPosition */ true );
+
+                        // Whether a field is shown is kept beside its text attributes, not in
+                        // them: without this a client could move a field but not hide or show it.
+                        dstField->SetVisible( newField->IsVisible() );
+                    }
                 }
 
                 existingFp->Serialize( newItem );

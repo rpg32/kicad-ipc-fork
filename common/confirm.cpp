@@ -23,6 +23,7 @@
  */
 
 #include <confirm.h>
+#include <message_capture.h>
 
 #include <functional>
 #include <wx/app.h>
@@ -37,6 +38,41 @@
  * @ingroup trace_env_vars
  */
 static const wxChar traceConfirm[] = wxT( "KICAD_CONFIRM" );
+
+
+static MESSAGE_CAPTURE* s_messageCapture = nullptr;
+
+
+MESSAGE_CAPTURE::MESSAGE_CAPTURE() :
+        m_previous( s_messageCapture )
+{
+    s_messageCapture = this;
+}
+
+
+MESSAGE_CAPTURE::~MESSAGE_CAPTURE()
+{
+    s_messageCapture = m_previous;
+}
+
+
+bool MESSAGE_CAPTURE::Capture( const wxString& aText, const wxString& aExtraInfo )
+{
+    if( !s_messageCapture )
+        return false;
+
+    wxString& text = s_messageCapture->m_text;
+
+    if( !text.IsEmpty() )
+        text << wxS( "\n" );
+
+    text << aText;
+
+    if( !aExtraInfo.IsEmpty() )
+        text << wxS( " " ) << aExtraInfo;
+
+    return true;
+}
 
 
 bool AskOverrideLock( wxWindow* aParent, const wxString& aMessage )
@@ -195,6 +231,9 @@ int OKOrCancelDialog( wxWindow* aParent, const wxString& aWarning, const wxStrin
 // DisplayError should be deprecated, use DisplayErrorMessage instead
 void DisplayError( wxWindow* aParent, const wxString& aText )
 {
+    if( MESSAGE_CAPTURE::Capture( aText ) )
+        return;
+
     if( !wxTheApp || !wxTheApp->IsMainLoopRunning() )
     {
         wxLogError( "%s", aText );
@@ -220,6 +259,9 @@ void DisplayError( wxWindow* aParent, const wxString& aText )
 
 void DisplayErrorMessage( wxWindow* aParent, const wxString& aText, const wxString& aExtraInfo )
 {
+    if( MESSAGE_CAPTURE::Capture( aText, aExtraInfo ) )
+        return;
+
     if( !wxTheApp || !wxTheApp->IsMainLoopRunning() )
     {
         wxLogError( "%s %s", aText, aExtraInfo );
@@ -248,6 +290,9 @@ void DisplayErrorMessage( wxWindow* aParent, const wxString& aText, const wxStri
 
 void DisplayInfoMessage( wxWindow* aParent, const wxString& aMessage, const wxString& aExtraInfo )
 {
+    if( MESSAGE_CAPTURE::Capture( aMessage, aExtraInfo ) )
+        return;
+
     if( !wxTheApp || !wxTheApp->GetTopWindow() )
     {
         wxLogTrace( traceConfirm, wxS( "%s %s" ), aMessage, aExtraInfo );

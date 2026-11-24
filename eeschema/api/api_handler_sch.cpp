@@ -19,6 +19,7 @@
  */
 
 #include <api/api_handler_sch.h>
+#include <message_capture.h>
 #include <sch_symbol.h>
 #include <sch_pin.h>
 #include <sch_field.h>
@@ -1104,7 +1105,21 @@ HANDLER_RESULT<Empty> API_HANDLER_SCH::handleSaveDocument(
     if( std::optional<ApiResponseStatus> busy = checkForBusy() )
         return tl::unexpected( *busy );
 
-    m_frame->SaveProject();
+    // A failure is reported in a message box, which would stop the editor until a person
+    // answers while this client was told the schematic is saved.
+    MESSAGE_CAPTURE messages;
+
+    if( !m_frame->SaveProject() )
+    {
+        std::string why( messages.Text().ToUTF8() );
+
+        ApiResponseStatus e;
+        e.set_status( ApiStatusCode::AS_BAD_REQUEST );
+        e.set_error_message( "the schematic was not saved: "
+                             + ( why.empty() ? std::string( "KiCad gave no reason" ) : why ) );
+        return tl::unexpected( e );
+    }
+
     return Empty();
 }
 

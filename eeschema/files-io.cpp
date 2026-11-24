@@ -26,6 +26,7 @@
 
 
 #include <confirm.h>
+#include <message_capture.h>
 #include <common.h>
 #include <connection_graph.h>
 #include <dialog_migrate_buses.h>
@@ -1313,6 +1314,14 @@ bool SCH_EDIT_FRAME::SaveProject( bool aSaveAs )
                 msg += "\n" + lockedFile;
         }
 
+        // An API client gets the reason back instead of a message box nobody may ever answer.
+        if( MESSAGE_CAPTURE::Capture( wxString::Format( _( "Failed to save %s." ),
+                                                         Schematic().Root().GetFileName() ),
+                                      _( "You do not have write permissions to:" ) + wxS( " " ) + msg ) )
+        {
+            return false;
+        }
+
         wxRichMessageDialog dlg( this, wxString::Format( _( "Failed to save %s." ),
                                                          Schematic().Root().GetFileName() ),
                                  _( "Locked File Warning" ),
@@ -1332,6 +1341,10 @@ bool SCH_EDIT_FRAME::SaveProject( bool aSaveAs )
             else
                 msg += "\n" + overwrittenFile;
         }
+
+        // An API client cannot answer the question: the careful answer is not to overwrite.
+        if( MESSAGE_CAPTURE::Capture( _( "Saving will overwrite existing files." ), msg ) )
+            return false;
 
         wxRichMessageDialog dlg( this, _( "Saving will overwrite existing files." ),
                                  _( "Save Warning" ),
